@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 
 class ProfileController extends Controller
 {
@@ -30,7 +29,6 @@ class ProfileController extends Controller
 
         $passwordChanged = false;
 
-        // Cek jika user ingin mengganti password
         if ($request->filled('new_password')) {
             if (!Hash::check($request->current_password, $user->password)) {
                 return back()->withErrors(['current_password' => 'Password saat ini tidak sesuai.']);
@@ -43,32 +41,11 @@ class ProfileController extends Controller
         $user->email = $validated['email'];
         $user->save();
 
-        // Kirim pemberitahuan ke email & webhook HANYA jika kata sandi diubah
         if ($passwordChanged) {
-            try {
-                $mailer = Mail::mailer('smtp');
-                if (method_exists($mailer, 'getSymfonyTransport')) {
-                    $transport = $mailer->getSymfonyTransport();
-                    if (method_exists($transport, 'setTimeout')) {
-                        $transport->setTimeout(8);
-                    }
-                }
-
-                $mailer->raw(
-                    "Halo {$user->name},\n\nKata sandi akun TAIKO & U Anda baru saja berhasil diubah pada " . now()->format('d M Y, H:i') . " WIB.\n\nJika Anda tidak merasa melakukan perubahan ini, segera amankan akun Anda.\n\nSalam,\nTim TAIKO & U",
-                    function ($message) use ($user) {
-                        $message->to($user->email)
-                                ->subject('Pemberitahuan Keamanan: Kata Sandi Diubah - TAIKO & U');
-                    }
-                );
-            } catch (\Throwable $e) {
-                Log::error('Gagal mengirim email pemberitahuan ubah sandi: ' . $e->getMessage());
-            }
-
             $webhookUrl = (string) env('WEBHOOK_RESET_PASSWORD_URL', '');
             if ($webhookUrl !== '') {
                 try {
-                    Http::timeout(5)->post($webhookUrl, [
+                    Http::timeout(3)->withoutVerifying()->post($webhookUrl, [
                         'event'      => 'PASSWORD_CHANGED',
                         'user_name'  => $user->name,
                         'email'      => $user->email,
@@ -81,7 +58,7 @@ class ProfileController extends Controller
         }
 
         $message = $passwordChanged
-            ? 'Profil & kata sandi diperbarui! Pemberitahuan keamanan telah dikirim ke email Anda.'
+            ? 'Profil dan kata sandi berhasil diperbarui!'
             : 'Profil dan informasi akun berhasil diperbarui!';
 
         return back()->with('success', $message);
