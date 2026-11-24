@@ -11,6 +11,14 @@ use Illuminate\Support\Str;
 
 class ForgotPasswordController extends Controller
 {
+    private function getWebhookUrl(): string
+    {
+        return (string) env(
+            'WEBHOOK_RESET_PASSWORD_URL',
+            ''
+        );
+    }
+
     // Menampilkan halaman form minta reset sandi
     public function showLinkRequestForm()
     {
@@ -18,7 +26,7 @@ class ForgotPasswordController extends Controller
         return view($viewName);
     }
 
-    // Mengirim token reset sandi ke Webhook & Email asli
+    // Mengirim token reset sandi ke Email pengguna & Webhook
     public function sendResetLinkEmail(Request $request)
     {
         $request->validate([
@@ -38,31 +46,37 @@ class ForgotPasswordController extends Controller
 
         // 1. Kirim Email Nyata ke Inbox Pengguna via SMTP Gmail
         try {
-            Mail::raw("Halo {$user->name},\n\nKode verifikasi pemulihan kata sandi akun TAIKO Anda adalah:\n\n{$resetToken}\n\nMasukkan kode di atas pada halaman web untuk membuat kata sandi baru.\n\nSalam,\nTim Pengembang TAIKO & U", function ($message) use ($user) {
-                $message->to($user->email)
-                        ->subject('Kode Pemulihan Kata Sandi Akun - TAIKO & U');
-            });
-        } catch (\Exception $e) {
+            Mail::raw(
+                "Halo {$user->name},\n\nKode verifikasi pemulihan kata sandi akun TAIKO & U Anda adalah:\n\n{$resetToken}\n\nMasukkan kode di atas pada halaman web untuk membuat kata sandi baru.\n\nSalam,\nTim Pengembang TAIKO & U",
+                function ($message) use ($user) {
+                    $message->to($user->email)
+                            ->subject('Kode Pemulihan Kata Sandi Akun - TAIKO & U');
+                }
+            );
+        } catch (\Throwable $e) {
             // Fail-safe jika SMTP bermasalah agar flow tidak crash
         }
 
-        // 2. Kirim Payload ke Webhook.site (sebagai bukti integrasi webhook dosen)
-        try {
-            Http::timeout(5)->post('https://webhook.site/8171ba65-3c39-4da5-9b29-b07bf9dc77c0', [
-                'event'        => 'PASSWORD_RESET_REQUESTED',
-                'user_name'    => $user->name,
-                'email'        => $user->email,
-                'reset_code'   => $resetToken,
-                'action_url'   => route('password.reset', ['email' => $user->email]),
-                'message'      => "Halo {$user->name}, kode verifikasi pemulihan sandi Anda adalah: {$resetToken}",
-                'requested_at' => now()->toIso8601String(),
-            ]);
-        } catch (\Exception $e) {
-            // Fail-safe jika ada masalah jaringan webhook
+        // 2. Kirim Payload ke Webhook
+        $webhookUrl = $this->getWebhookUrl();
+        if ($webhookUrl !== '') {
+            try {
+                Http::timeout(5)->post($webhookUrl, [
+                    'event'        => 'PASSWORD_RESET_REQUESTED',
+                    'user_name'    => $user->name,
+                    'email'        => $user->email,
+                    'reset_code'   => $resetToken,
+                    'action_url'   => route('password.reset', ['email' => $user->email]),
+                    'message'      => "Halo {$user->name}, kode verifikasi pemulihan sandi Anda adalah: {$resetToken}",
+                    'requested_at' => now()->toIso8601String(),
+                ]);
+            } catch (\Throwable $e) {
+                // Fail-safe jika ada masalah jaringan webhook
+            }
         }
 
         return redirect()->route('password.reset', ['email' => $user->email])
-            ->with('status', 'Kode verifikasi pemulihan sandi telah dikirimkan ke Email dan Webhook!');
+            ->with('status', 'Kode verifikasi pemulihan sandi telah dikirimkan ke Email Anda dan tercatat di Webhook!');
     }
 
     // Menampilkan form untuk memasukkan kode verifikasi & password baru
@@ -98,24 +112,30 @@ class ForgotPasswordController extends Controller
 
         // 1. Kirim Email Konfirmasi Sukses ke Inbox Pengguna
         try {
-            Mail::raw("Halo {$user->name},\n\nKata sandi akun TAIKO & U Anda telah berhasil diperbarui. Jika Anda tidak melakukan perubahan ini, segera hubungi admin sistem.", function ($message) use ($user) {
-                $message->to($user->email)
-                        ->subject('Kata Sandi Berhasil Diperbarui - TAIKO & U');
-            });
-        } catch (\Exception $e) {
+            Mail::raw(
+                "Halo {$user->name},\n\nKata sandi akun TAIKO & U Anda telah berhasil diperbarui. Jika Anda tidak melakukan perubahan ini, segera hubungi admin sistem.",
+                function ($message) use ($user) {
+                    $message->to($user->email)
+                            ->subject('Kata Sandi Berhasil Diperbarui - TAIKO & U');
+                }
+            );
+        } catch (\Throwable $e) {
             // Fail-safe
         }
 
         // 2. Kirim konfirmasi ke webhook
-        try {
-            Http::timeout(5)->post('https://webhook.site/8171ba65-3c39-4da5-9b29-b07bf9dc77c0', [
-                'event'        => 'PASSWORD_RESET_SUCCESSFUL',
-                'email'        => $user->email,
-                'user_name'    => $user->name,
-                'updated_at'   => now()->toIso8601String(),
-            ]);
-        } catch (\Exception $e) {
-            // Fail-safe
+        $webhookUrl = $this->getWebhookUrl();
+        if ($webhookUrl !== '') {
+            try {
+                Http::timeout(5)->post($webhookUrl, [
+                    'event'        => 'PASSWORD_RESET_SUCCESSFUL',
+                    'email'        => $user->email,
+                    'user_name'    => $user->name,
+                    'updated_at'   => now()->toIso8601String(),
+                ]);
+            } catch (\Throwable $e) {
+                // Fail-safe
+            }
         }
 
         return redirect()->route('login')->with('success', 'Kata sandi berhasil diperbarui! Silakan masuk dengan sandi baru.');
