@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -13,10 +14,7 @@ class ForgotPasswordController extends Controller
 {
     private function getWebhookUrl(): string
     {
-        return (string) env(
-            'WEBHOOK_RESET_PASSWORD_URL',
-            ''
-        );
+        return (string) env('WEBHOOK_RESET_PASSWORD_URL', '');
     }
 
     // Menampilkan halaman form minta reset sandi
@@ -44,20 +42,31 @@ class ForgotPasswordController extends Controller
         $user->remember_token = $resetToken;
         $user->save();
 
+        $mailSent = false;
+
         // 1. Kirim Email Nyata ke Inbox Pengguna via SMTP Gmail
         try {
-            Mail::raw(
+            $mailer = Mail::mailer('smtp');
+            if (method_exists($mailer, 'getSymfonyTransport')) {
+                $transport = $mailer->getSymfonyTransport();
+                if (method_exists($transport, 'setTimeout')) {
+                    $transport->setTimeout(8);
+                }
+            }
+
+            $mailer->raw(
                 "Halo {$user->name},\n\nKode verifikasi pemulihan kata sandi akun TAIKO & U Anda adalah:\n\n{$resetToken}\n\nMasukkan kode di atas pada halaman web untuk membuat kata sandi baru.\n\nSalam,\nTim Pengembang TAIKO & U",
                 function ($message) use ($user) {
                     $message->to($user->email)
                             ->subject('Kode Pemulihan Kata Sandi Akun - TAIKO & U');
                 }
             );
+            $mailSent = true;
         } catch (\Throwable $e) {
-            // Fail-safe jika SMTP bermasalah agar flow tidak crash
+            Log::error('Gagal mengirim email reset sandi: ' . $e->getMessage());
         }
 
-        // 2. Kirim Payload ke Webhook
+        // 2. Kirim Payload ke Webhook jika URL dikonfigurasi
         $webhookUrl = $this->getWebhookUrl();
         if ($webhookUrl !== '') {
             try {
@@ -71,12 +80,16 @@ class ForgotPasswordController extends Controller
                     'requested_at' => now()->toIso8601String(),
                 ]);
             } catch (\Throwable $e) {
-                // Fail-safe jika ada masalah jaringan webhook
+                Log::warning('Gagal mengirim payload webhook reset sandi: ' . $e->getMessage());
             }
         }
 
+        $statusMessage = $mailSent
+            ? 'Kode verifikasi pemulihan sandi telah dikirimkan ke Email Anda.'
+            : 'Kode verifikasi dibuat, namun pengiriman email SMTP belum berhasil/timeout. Cek Deploy Logs di Railway.';
+
         return redirect()->route('password.reset', ['email' => $user->email])
-            ->with('status', 'Kode verifikasi pemulihan sandi telah dikirimkan ke Email Anda dan tercatat di Webhook!');
+            ->with('status', $statusMessage);
     }
 
     // Menampilkan form untuk memasukkan kode verifikasi & password baru
@@ -112,7 +125,15 @@ class ForgotPasswordController extends Controller
 
         // 1. Kirim Email Konfirmasi Sukses ke Inbox Pengguna
         try {
-            Mail::raw(
+            $mailer = Mail::mailer('smtp');
+            if (method_exists($mailer, 'getSymfonyTransport')) {
+                $transport = $mailer->getSymfonyTransport();
+                if (method_exists($transport, 'setTimeout')) {
+                    $transport->setTimeout(8);
+                }
+            }
+
+            $mailer->raw(
                 "Halo {$user->name},\n\nKata sandi akun TAIKO & U Anda telah berhasil diperbarui. Jika Anda tidak melakukan perubahan ini, segera hubungi admin sistem.",
                 function ($message) use ($user) {
                     $message->to($user->email)
@@ -120,10 +141,10 @@ class ForgotPasswordController extends Controller
                 }
             );
         } catch (\Throwable $e) {
-            // Fail-safe
+            Log::error('Gagal mengirim email konfirmasi reset sandi: ' . $e->getMessage());
         }
 
-        // 2. Kirim konfirmasi ke webhook
+        // 2. Kirim konfirmasi ke webhook jika URL dikonfigurasi
         $webhookUrl = $this->getWebhookUrl();
         if ($webhookUrl !== '') {
             try {
@@ -134,7 +155,7 @@ class ForgotPasswordController extends Controller
                     'updated_at'   => now()->toIso8601String(),
                 ]);
             } catch (\Throwable $e) {
-                // Fail-safe
+                Log::warning('Gagal mengirim konfirmasi webhook reset sandi: ' . $e->getMessage());
             }
         }
 
