@@ -19,10 +19,14 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
 
+    // Login dengan Google (OAuth)
+    Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('google.login');
+    Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('google.callback');
+
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register']);
 
-    // Alur Lupa Password & Reset Sandi via Webhook
+    // Alur Lupa Password & Reset Sandi via Webhook & SMTP
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
     Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
     Route::get('/reset-password', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset');
@@ -35,7 +39,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', function (Request $request) {
         $surveys = Survey::where('user_id', Auth::id())->latest()->get();
         $selectedId = $request->query('survey_id');
-        $activeSurvey = $selectedId 
+        $activeSurvey = $selectedId
             ? $surveys->firstWhere('id', $selectedId) ?? $surveys->first()
             : $surveys->first();
 
@@ -46,7 +50,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/recommendations', function (Request $request) {
         $surveys = Survey::where('user_id', Auth::id())->latest()->get();
         $selectedId = $request->query('survey_id');
-        $activeSurvey = $selectedId 
+        $activeSurvey = $selectedId
             ? $surveys->firstWhere('id', $selectedId) ?? $surveys->first()
             : $surveys->first();
 
