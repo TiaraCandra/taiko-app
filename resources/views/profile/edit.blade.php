@@ -129,24 +129,16 @@
                     <p class="text-xs text-slate-400 mt-1">Kosongkan bagian ini jika tidak ingin mengubah kata sandi.</p>
                 </div>
 
-                <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">Password Saat Ini</label>
-                        <input type="password" name="current_password" placeholder="Masukkan password lama"
+                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">Password Baru</label>
+                        <input type="password" name="new_password" placeholder="Minimal 6 karakter"
                             class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
                     </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">Password Baru</label>
-                            <input type="password" name="new_password" placeholder="Minimal 6 karakter"
-                                class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">Konfirmasi Password Baru</label>
-                            <input type="password" name="new_password_confirmation" placeholder="Ulangi password baru"
-                                class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
-                        </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">Konfirmasi Password Baru</label>
+                        <input type="password" name="new_password_confirmation" placeholder="Ulangi password baru"
+                            class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
                     </div>
                 </div>
             </div>
