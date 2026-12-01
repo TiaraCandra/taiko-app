@@ -73,7 +73,8 @@ Route::middleware('auth')->group(function () {
     // Profil Pengguna
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-
-    // Logout
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });
+
+// Logout (di luar middleware auth agar tidak error 419/405 saat session habis atau diakses langsung)
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/logout', [AuthController::class, 'logout']);
