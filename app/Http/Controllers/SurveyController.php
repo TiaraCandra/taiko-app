@@ -58,6 +58,76 @@ class SurveyController extends Controller
         return redirect()->route('businesses')->with('success', 'Unit usaha baru berhasil disimpan dan link undangan responden sudah siap dibagikan!');
     }
 
+    public function sendReportToOwnerEmail(Request $request)
+    {
+        $owner = Auth::user();
+        $ownerEmail = $owner->email ?? null;
+
+        if (!$ownerEmail) {
+            return redirect()->back()->with('error', 'Email akun owner belum terdaftar.');
+        }
+
+        $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $businesses = self::buildAggregatedBusinesses($rawSurveys);
+
+        $selectedId = $request->input('survey_id');
+        $activeBusiness = $selectedId
+            ? $businesses->firstWhere('id', (int) $selectedId) ?? $businesses->first()
+            : $businesses->first();
+
+        if (!$activeBusiness) {
+            return redirect()->back()->with('error', 'Belum ada data usaha untuk dikirimkan.');
+        }
+
+        $url = $this->resolveWebhookUrl();
+        if ($url === '') {
+            return redirect()->back()->with('error', 'URL webhook belum dikonfigurasi.');
+        }
+
+        try {
+            $response = Http::timeout(10)->withoutVerifying()->post($url, [
+                'event'            => 'SURVEY_REPORT_SENT',
+                'actor'            => $owner->name,
+                'respondent_name'  => $owner->name,
+                'respondent_role'  => 'Owner Terdaftar (' . $activeBusiness->respondent_count . ' Responden)',
+                'email'            => $ownerEmail,
+                'owner_email'      => $ownerEmail,
+                'invite_token'     => $activeBusiness->invite_token,
+                'business_name'    => $activeBusiness->business_name,
+                'business_sector'  => $activeBusiness->business_sector,
+                'respondent_count' => $activeBusiness->respondent_count,
+                'health_category'  => $activeBusiness->health_category,
+                'total_percentage' => $activeBusiness->total_percentage,
+                'recommendation'   => $activeBusiness->recommendation,
+                'scores' => [
+                    'OV'  => $activeBusiness->score_ov,
+                    'LDI' => $activeBusiness->score_ldi,
+                    'INS' => $activeBusiness->score_ins,
+                    'OPS' => $activeBusiness->score_ops,
+                    'WEQ' => $activeBusiness->score_weq,
+                    'ECT' => $activeBusiness->score_ect,
+                ],
+                'submitted_at'     => now()->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
+            ]);
+
+            if ($response->failed()) {
+                return redirect()
+                    ->route('dashboard', ['survey_id' => $activeBusiness->id])
+                    ->with('error', 'Webhook merespons gagal (status ' . $response->status() . '). Pastikan tunnel/n8n aktif.');
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim laporan ke email owner: ' . $e->getMessage());
+
+            return redirect()
+                ->route('dashboard', ['survey_id' => $activeBusiness->id])
+                ->with('error', 'Gagal terhubung ke webhook pengiriman email. Pastikan tunnel & n8n sedang menyala.');
+        }
+
+        return redirect()
+            ->route('dashboard', ['survey_id' => $activeBusiness->id])
+            ->with('success', 'Laporan analisis ' . $activeBusiness->business_name . ' berhasil dikirim ke email terdaftar (' . $ownerEmail . ')!');
+    }
+
     public function showInvite(Request $request, $token)
     {
         $anchorSurvey = Survey::where('invite_token', $token)->latest()->firstOrFail();

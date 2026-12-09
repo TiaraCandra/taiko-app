@@ -52,6 +52,10 @@ Route::middleware('auth')->group(function () {
         return view('dashboard', compact('businesses', 'activeSurvey'));
     })->name('dashboard');
 
+    // Kirim Laporan Hasil Analisis ke Email Owner Terdaftar
+    Route::post('/dashboard/send-report-email', [SurveyController::class, 'sendReportToOwnerEmail'])
+        ->name('dashboard.sendReportEmail');
+
     // 2. Menu Titik Kritis & Rekomendasi Aksi
     Route::get('/recommendations', function (Request $request) {
         $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();

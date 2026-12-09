@@ -39,7 +39,7 @@
 
     <style>
         @media print {
-            aside, select, button, .no-print {
+            aside, select, button, form, .no-print {
                 display: none !important;
             }
             main {
@@ -109,6 +109,20 @@
     <main class="flex-1 p-8 lg:p-10 max-w-7xl mx-auto space-y-8 overflow-y-auto flex flex-col justify-between">
 
         <div class="space-y-8">
+            @if(session('success'))
+                <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 text-sm font-semibold flex items-center justify-between no-print">
+                    <span>{{ session('success') }}</span>
+                    <span class="text-teal-600 font-bold">✓</span>
+                </div>
+            @endif
+
+            @if(session('error'))
+                <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-sm font-semibold flex items-center justify-between no-print">
+                    <span>{{ session('error') }}</span>
+                    <span class="text-red-600 font-bold">!</span>
+                </div>
+            @endif
+
             <!-- Top Header & Business Switcher -->
             <div class="bg-white p-6 sm:p-8 rounded-3xl border border-peppermint/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
@@ -134,6 +148,15 @@
                         <button onclick="window.print()" class="px-4 py-2.5 bg-white border border-peppermint hover:bg-frost/40 text-forest-900 font-bold text-sm rounded-xl transition flex items-center gap-2">
                             <span>🖨️</span> Cetak Laporan
                         </button>
+                        @if ($activeSurvey)
+                            <form action="{{ route('dashboard.sendReportEmail') }}" method="POST" class="inline">
+                                @csrf
+                                <input type="hidden" name="survey_id" value="{{ $activeSurvey->id }}">
+                                <button type="submit" title="Kirim ke {{ Auth::user()->email }}" class="px-4 py-2.5 bg-forest-900 hover:bg-forest-800 text-white font-bold text-sm rounded-xl transition flex items-center gap-2">
+                                    <span>✉️</span> Kirim ke Email Owner
+                                </button>
+                            </form>
+                        @endif
                     @endif
                 </div>
             </div>
@@ -363,4 +386,4 @@
     </main>
 
 </body>
-</html>
+</html>[cite: 26]
