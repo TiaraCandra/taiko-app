@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ringkasan Eksekutif & Analisis - TAIKO & U</title>
-    
-    <!-- Google Fonts -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind CSS CDN -->
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -37,7 +35,6 @@
         }
     </script>
 
-    <!-- Chart.js CDN -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
@@ -116,20 +113,20 @@
             <div class="bg-white p-6 sm:p-8 rounded-3xl border border-peppermint/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div>
                     <span class="inline-block px-3 py-1 rounded-full bg-frost text-forest-800 text-xs font-bold border border-peppermint/60 mb-2">
-                        Executive Health Overview
+                        Executive Health Overview (Akumulasi Multi-Responden)
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-forest-900 tracking-tight">Ringkasan Eksekutif Organisasi</h1>
-                    <p class="text-sm text-slate-500 mt-1">Diagnosis menyeluruh matriks 6 faktor kesehatan unit bisnis UMKM Anda.</p>
+                    <p class="text-sm text-slate-500 mt-1">Akumulasi rata-rata skor 6 faktor dari seluruh responden pada unit bisnis terpilih.</p>
                 </div>
 
-                <div class="flex items-center gap-3 no-print">
-                    @if ($surveys->count() > 0)
+                <div class="flex flex-wrap items-center gap-3 no-print">
+                    @if ($businesses->count() > 0)
                         <div>
                             <select onchange="window.location.href = '?survey_id=' + this.value"
                                 class="px-4 py-2.5 bg-frost/30 border border-peppermint text-forest-900 font-bold text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-delltone cursor-pointer">
-                                @foreach ($surveys as $item)
+                                @foreach ($businesses as $item)
                                     <option value="{{ $item->id }}" {{ $activeSurvey && $activeSurvey->id == $item->id ? 'selected' : '' }}>
-                                        {{ $item->business_name }}
+                                        {{ $item->business_name }} ({{ $item->respondent_count }} Responden)
                                     </option>
                                 @endforeach
                             </select>
@@ -143,6 +140,7 @@
 
             @if ($activeSurvey)
                 @php
+                    $inviteUrl = route('survey.invite', $activeSurvey->invite_token);
                     $scores = [
                         'Budaya Kerja (OV)' => $activeSurvey->score_ov,
                         'Kepemimpinan (LDI)' => $activeSurvey->score_ldi,
@@ -153,23 +151,32 @@
                     ];
                     asort($scores);
                     $weakestFactor = array_key_first($scores);
-                    $weakestScore = ($scores[$weakestFactor] / 5) * 100;
+                    $weakestScore = round(($scores[$weakestFactor] / 5) * 100, 1);
 
                     arsort($scores);
                     $strongestFactor = array_key_first($scores);
-                    $strongestScore = ($scores[$strongestFactor] / 5) * 100;
+                    $strongestScore = round(($scores[$strongestFactor] / 5) * 100, 1);
                 @endphp
 
-                <!-- Banner Entitas Terpilih -->
-                <div class="p-6 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <!-- Banner Entitas Terpilih & Link Undangan Responden -->
+                <div class="p-6 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
-                        <span class="text-xs font-bold uppercase text-slate-400">Entitas Bisnis Terpilih</span>
-                        <h2 class="text-2xl font-black text-forest-900">{{ $activeSurvey->business_name }}</h2>
-                        <p class="text-xs text-slate-500 mt-1">Sektor: {{ $activeSurvey->business_sector }} | Terakhir Diaudit: {{ $activeSurvey->created_at->format('d F Y') }}</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-bold uppercase text-slate-400">Entitas Bisnis Terpilih</span>
+                            <span class="px-2.5 py-0.5 rounded-full bg-frost text-forest-800 text-[11px] font-extrabold border border-peppermint/60">
+                                {{ $activeSurvey->respondent_count }} Responden Terakumulasi
+                            </span>
+                        </div>
+                        <h2 class="text-2xl font-black text-forest-900 mt-1">{{ $activeSurvey->business_name }}</h2>
+                        <p class="text-xs text-slate-500 mt-1">Sektor: {{ $activeSurvey->business_sector }} | Update Terakhir: {{ $activeSurvey->created_at->format('d F Y') }}</p>
                     </div>
-                    <div class="flex items-center gap-4">
+
+                    <div class="flex flex-wrap items-center gap-4">
+                        <button type="button" onclick="copyInviteLink('{{ $inviteUrl }}')" class="px-3.5 py-2 bg-frost/50 hover:bg-peppermint/40 border border-peppermint text-forest-900 rounded-xl text-xs font-bold transition no-print">
+                            🔗 Salin Link Responden
+                        </button>
                         <div class="text-right">
-                            <p class="text-xs text-slate-400 font-semibold">Skor Kesehatan</p>
+                            <p class="text-xs text-slate-400 font-semibold">Skor Akumulasi</p>
                             <p class="text-3xl font-black text-forest-900">{{ $activeSurvey->total_percentage }}%</p>
                         </div>
                         <span class="px-4 py-2 rounded-xl text-xs font-bold
@@ -179,83 +186,62 @@
                     </div>
                 </div>
 
-                <!-- Grid Radar Chart & Analisis Cepat -->
+                <!-- Grid Radar Chart & Breakdown 6 Faktor -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <!-- Visualisasi Radar Spider-Web -->
                     <div class="bg-white p-8 rounded-3xl border border-peppermint/50 shadow-sm flex flex-col items-center">
                         <h3 class="text-base font-bold text-forest-900 mb-2 self-start">Keseimbangan Profil Organisasi (Radar Chart)</h3>
-                        <p class="text-xs text-slate-500 mb-6 self-start">Visualisasi kesimetrisan 6 faktor penopang stabilitas operasional unit bisnis.</p>
+                        <p class="text-xs text-slate-500 mb-6 self-start">Rata-rata skor (skala 1–5) dari {{ $activeSurvey->respondent_count }} responden pada 6 faktor.</p>
                         <div class="w-full max-w-md h-[340px] flex items-center justify-center">
                             <canvas id="radarChart"></canvas>
                         </div>
                     </div>
 
-                    <!-- Breakdown 6 Faktor (Bar Progress) -->
                     <div class="bg-white p-8 rounded-3xl border border-peppermint/50 shadow-sm space-y-4">
-                        <h3 class="text-base font-bold text-forest-900">Rincian Efektivitas 6 Faktor</h3>
-                        <p class="text-xs text-slate-500 mb-4">Persentase capaian per pilar operasional berbanding target ideal.</p>
+                        <h3 class="text-base font-bold text-forest-900">Rincian Efektivitas 6 Faktor (Rata-Rata)</h3>
+                        <p class="text-xs text-slate-500 mb-4">Persentase capaian rata-rata per pilar operasional berbanding target ideal.</p>
+
+                        @php
+                            $bars = [
+                                ['label' => 'Budaya Kerja (Organizational Values)', 'val' => $activeSurvey->score_ov],
+                                ['label' => 'Kepemimpinan (Leadership)', 'val' => $activeSurvey->score_ldi],
+                                ['label' => 'Infrastruktur & Sarana (Infrastructure)', 'val' => $activeSurvey->score_ins],
+                                ['label' => 'Stabilitas SOP (Operational Stability)', 'val' => $activeSurvey->score_ops],
+                                ['label' => 'Iklim & Retensi Kerja (Work Environment)', 'val' => $activeSurvey->score_weq],
+                                ['label' => 'Kinerja Finansial (Economic Performance)', 'val' => $activeSurvey->score_ect],
+                            ];
+                        @endphp
 
                         <div class="space-y-3.5">
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Budaya Kerja (Organizational Values)</span>
-                                    <span>{{ ($activeSurvey->score_ov / 5) * 100 }}%</span>
+                            @foreach($bars as $bar)
+                                @php $pct = round(($bar['val'] / 5) * 100, 1); @endphp
+                                <div>
+                                    <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
+                                        <span>{{ $bar['label'] }}</span>
+                                        <span>{{ $pct }}% ({{ $bar['val'] }}/5)</span>
+                                    </div>
+                                    <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
+                                        <div class="h-full bg-forest-900 rounded-full" style="width: {{ $pct }}%"></div>
+                                    </div>
                                 </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_ov / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Kepemimpinan (Leadership)</span>
-                                    <span>{{ ($activeSurvey->score_ldi / 5) * 100 }}%</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_ldi / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Infrastruktur & Sarana (Infrastructure)</span>
-                                    <span>{{ ($activeSurvey->score_ins / 5) * 100 }}%</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_ins / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Stabilitas SOP (Operational Stability)</span>
-                                    <span>{{ ($activeSurvey->score_ops / 5) * 100 }}%</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_ops / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Iklim & Retensi Kerja (Work Environment)</span>
-                                    <span>{{ ($activeSurvey->score_weq / 5) * 100 }}%</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_weq / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <div class="flex justify-between text-xs font-bold text-forest-900 mb-1">
-                                    <span>Kinerja Finansial (Economic Performance)</span>
-                                    <span>{{ ($activeSurvey->score_ect / 5) * 100 }}%</span>
-                                </div>
-                                <div class="w-full h-2.5 bg-frost/50 rounded-full overflow-hidden">
-                                    <div class="h-full bg-forest-900 rounded-full" style="width: {{ ($activeSurvey->score_ect / 5) * 100 }}%"></div>
-                                </div>
-                            </div>
+                            @endforeach
                         </div>
+                    </div>
+                </div>
+
+                <!-- Rekap Responden Masuk -->
+                <div class="bg-white p-6 rounded-3xl border border-peppermint/50 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base font-bold text-forest-900">Daftar Responden Terakumulasi ({{ $activeSurvey->respondent_count }})</h3>
+                        <span class="text-xs text-slate-400">Link undangan: <code class="text-forest-800">{{ $inviteUrl }}</code></span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($activeSurvey->respondents as $resp)
+                            <span class="px-3 py-1.5 rounded-xl bg-frost/40 border border-peppermint/50 text-xs font-semibold text-forest-900">
+                                {{ $resp->respondent_name ?: 'Responden' }}
+                                @if($resp->respondent_role) <span class="text-slate-400">({{ $resp->respondent_role }})</span> @endif
+                                — <strong>{{ $resp->total_percentage }}%</strong>
+                            </span>
+                        @endforeach
                     </div>
                 </div>
 
@@ -266,9 +252,9 @@
                             🏆
                         </div>
                         <div>
-                            <h4 class="font-bold text-sm text-forest-900">Modal Terkuat Bisnis</h4>
+                            <h4 class="font-bold text-sm text-forest-900">Modal Terkuat Bisnis (Akumulasi)</h4>
                             <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                Pilar <strong>{{ $strongestFactor }}</strong> mencatat efektivitas tertinggi sebesar <strong>{{ $strongestScore }}%</strong>. Pertahankan konsistensi ini sebagai keunggulan kompetitif tim Anda.
+                                Pilar <strong>{{ $strongestFactor }}</strong> mencatat efektivitas rata-rata tertinggi sebesar <strong>{{ $strongestScore }}%</strong>.
                             </p>
                         </div>
                     </div>
@@ -280,14 +266,19 @@
                         <div>
                             <h4 class="font-bold text-sm text-forest-900">Arahan Cepat Manajemen</h4>
                             <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-                                Buka menu <strong>Titik Kritis & Aksi</strong> pada bilah sisi untuk melihat rencana intervensi taktis 30 hari demi membenahi faktor terendah organisasi.
+                                Faktor terendah saat ini adalah <strong>{{ $weakestFactor }}</strong> ({{ $weakestScore }}%). Buka menu <strong>Titik Kritis & Aksi</strong> untuk rencana perbaikan 30 hari.
                             </p>
                         </div>
                     </div>
                 </div>
 
-                <!-- Inisialisasi Script Radar Chart -->
                 <script>
+                    function copyInviteLink(url) {
+                        navigator.clipboard.writeText(url).then(() => {
+                            alert('Link undangan responden berhasil disalin:\n' + url);
+                        });
+                    }
+
                     const ctx = document.getElementById('radarChart').getContext('2d');
                     new Chart(ctx, {
                         type: 'radar',
@@ -301,7 +292,7 @@
                                 'Finansial'
                             ],
                             datasets: [{
-                                label: 'Skor Efektivitas',
+                                label: 'Skor Rata-Rata',
                                 data: [
                                     {{ $activeSurvey->score_ov }},
                                     {{ $activeSurvey->score_ldi }},
@@ -349,7 +340,6 @@
                         }
                     });
                 </script>
-
             @else
                 <div class="bg-white p-14 rounded-3xl border border-peppermint/50 text-center shadow-sm">
                     <h3 class="text-xl font-bold text-forest-900">Belum Ada Data Usaha</h3>
@@ -359,7 +349,6 @@
             @endif
         </div>
 
-        <!-- Footer Eksekutif Modern -->
         <footer class="pt-8 pb-4 mt-8 border-t border-peppermint/40 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4 no-print">
             <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-delltone"></span>
@@ -367,7 +356,7 @@
             </div>
             <div class="flex items-center gap-6">
                 <span class="text-[11px] font-medium text-slate-500 bg-frost/50 px-2.5 py-1 rounded-lg border border-peppermint/40">Cloud Database: Supabase Active</span>
-                <span class="text-[11px] font-medium text-slate-500">v1.0.0 Enterprise</span>
+                <span class="text-[11px] font-medium text-slate-500">v1.1.0 Multi-Respondent</span>
             </div>
         </footer>
 

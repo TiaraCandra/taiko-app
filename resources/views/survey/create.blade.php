@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Instrumen Audit Kesehatan UMKM - TAIKO & U</title>
-    
-    <!-- Google Fonts -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind CSS CDN -->
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -39,7 +37,6 @@
 </head>
 <body class="bg-[#F8FCF9] text-forest-900 font-sans antialiased min-h-screen">
 
-    <!-- Top Navigation Bar -->
     <header class="bg-white/95 backdrop-blur-md border-b border-peppermint/40 sticky top-0 z-50">
         <div class="max-w-4xl mx-auto px-6 h-20 flex items-center justify-between">
             <a href="{{ route('dashboard') }}" class="flex items-center space-x-3">
@@ -58,25 +55,23 @@
     </header>
 
     <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
-        <!-- Header Info -->
         <div class="space-y-2">
             <span class="inline-block px-3.5 py-1 rounded-full bg-frost border border-peppermint/60 text-forest-800 text-xs font-bold">
                 Asesmen Mendalam 6 Pilar Internal UMKM
             </span>
             <h1 class="text-3xl font-extrabold text-forest-900 tracking-tight">Kuesioner Diagnosa Kesehatan Bisnis</h1>
             <p class="text-slate-600 text-sm leading-relaxed max-w-2xl">
-                Jawablah setiap butir instrumen berikut secara objektif berdasarkan kondisi riil operasional usaha Anda saat ini. Skor ini akan dikalkulasi langsung untuk memetakan Radar Keseimbangan Organisasi.
+                Setelah tersimpan, Anda akan mendapat link undangan khusus untuk mengundang responden tambahan pada unit usaha ini.
             </p>
         </div>
 
         <form action="{{ route('survey.store') }}" method="POST" class="space-y-8">
             @csrf
 
-            <!-- Section 1: Profil Entitas Usaha -->
             <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm space-y-6">
                 <div class="flex items-center gap-3 border-b border-slate-100 pb-4">
                     <span class="w-8 h-8 rounded-lg bg-frost flex items-center justify-center font-bold text-sm">🏢</span>
-                    <h2 class="text-lg font-bold text-forest-900">Identitas Portofolio Bisnis</h2>
+                    <h2 class="text-lg font-bold text-forest-900">Identitas Portofolio Bisnis & Responden Awal</h2>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -104,33 +99,47 @@
                             <option value="Sektor Lainnya">Sektor Lainnya</option>
                         </select>
                     </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">
+                            Nama Pengisi / Responden Awal
+                        </label>
+                        <input type="text" name="respondent_name" value="{{ old('respondent_name', Auth::user()->name) }}"
+                            class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-forest-900 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">
+                            Peran / Jabatan
+                        </label>
+                        <input type="text" name="respondent_role" value="{{ old('respondent_role', 'Owner / Analis') }}"
+                            class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-forest-900 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition">
+                    </div>
                 </div>
             </div>
 
-            <!-- Section 2: Instrumen 6 Pilar Diagnostik -->
             <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm space-y-10">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                     <div>
                         <h2 class="text-lg font-bold text-forest-900">Instrumen Penilaian Operasional & Manajerial</h2>
-                        <p class="text-xs text-slate-400 mt-0.5">Pilih tingkat kesesuaian dari skala 1 (Sangat Rendah / Belum Ada) sampai 5 (Sangat Baik / Konsisten Berjalan).</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Pilih tingkat kesesuaian dari skala 1 sampai 5.</p>
                     </div>
                     <span class="text-xs font-extrabold text-delltone bg-frost px-3 py-1 rounded-lg border border-peppermint hidden sm:inline">
                         Skala Likert 1 - 5
                     </span>
                 </div>
 
-                <!-- 1. OV: Organizational Values -->
+                <!-- 1. OV -->
                 <div class="space-y-4">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">OV</span>
                         <div>
                             <h3 class="text-sm font-bold text-forest-900">1. Organizational Values (Kejelasan Arah, Komitmen & Budaya Kerja)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Apakah tim Anda memahami tujuan utama bisnis, standar pelayanan pelanggan, dan memiliki rasa kepemilikan (*sense of ownership*), atau bekerja hanya sekadar menggugurkan jam kerja?
+                                <strong>Studi Kasus:</strong> Apakah tim memahami tujuan utama bisnis, standar pelayanan pelanggan, dan memiliki rasa kepemilikan?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsOV = [
@@ -151,18 +160,17 @@
                     </div>
                 </div>
 
-                <!-- 2. LDI: Leadership -->
+                <!-- 2. LDI -->
                 <div class="space-y-4 pt-6 border-t border-slate-100">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">LDI</span>
                         <div>
                             <h3 class="text-sm font-bold text-forest-900">2. Leadership (Gaya Kepemimpinan & Pengambilan Keputusan Krisis)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Ketika terjadi komplain pelanggan, stok habis mendadak, atau target meleset, seberapa cepat dan tegas pimpinan/owner memberikan solusi terarah tanpa saling melempar kesalahan?
+                                <strong>Studi Kasus:</strong> Seberapa cepat dan tegas pimpinan memberikan solusi terarah saat ada kendala atau komplain?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsLDI = [
@@ -183,18 +191,17 @@
                     </div>
                 </div>
 
-                <!-- 3. INS: Infrastructure -->
+                <!-- 3. INS -->
                 <div class="space-y-4 pt-6 border-t border-slate-100">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">INS</span>
                         <div>
                             <h3 class="text-sm font-bold text-forest-900">3. Infrastructure (Kesiapan Alat, Software & Fasilitas Produksi)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Apakah mesin, komputer, aplikasi kasir (POS), jaringan internet, serta tata ruang kerja mendukung kecepatan kerja tim tanpa sering rusak atau menghambat antrean order?
+                                <strong>Studi Kasus:</strong> Apakah peralatan, kasir/aplikasi, jaringan, dan ruang kerja mendukung kelancaran operasional?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsINS = [
@@ -215,18 +222,17 @@
                     </div>
                 </div>
 
-                <!-- 4. OPS: Operational Stability -->
+                <!-- 4. OPS -->
                 <div class="space-y-4 pt-6 border-t border-slate-100">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">OPS</span>
                         <div>
-                            <h3 class="text-sm font-bold text-forest-900">4. Operational Stability (Standard Operating Procedure / Kerapian Alur Kerja)</h3>
+                            <h3 class="text-sm font-bold text-forest-900">4. Operational Stability (SOP & Kerapian Alur Kerja)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Jika pemilik usaha tidak hadir di lokasi selama 1–2 minggu, apakah bisnis tetap berjalan lancar dan konsisten karena memiliki SOP tertulis, atau operasional langsung kacau?
+                                <strong>Studi Kasus:</strong> Apakah alur kerja tetap berjalan tertib dan konsisten berkat SOP yang jelas?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsOPS = [
@@ -247,18 +253,17 @@
                     </div>
                 </div>
 
-                <!-- 5. WEQ: Work Environment Quality -->
+                <!-- 5. WEQ -->
                 <div class="space-y-4 pt-6 border-t border-slate-100">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">WEQ</span>
                         <div>
-                            <h3 class="text-sm font-bold text-forest-900">5. Work Environment Quality (Iklim Hubungan Tim & Retensi Karyawan)</h3>
+                            <h3 class="text-sm font-bold text-forest-900">5. Work Environment Quality (Iklim Hubungan Tim & Retensi)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Apakah turnover karyawan di usaha Anda rendah dan komunikasi antar-staf terbuka tanpa drama/gosip yang mengganggu produktivitas harian?
+                                <strong>Studi Kasus:</strong> Bagaimana komunikasi internal tim dan tingkat retensi/kenyamanan kerja?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsWEQ = [
@@ -279,18 +284,17 @@
                     </div>
                 </div>
 
-                <!-- 6. ECT: Economic Performance -->
+                <!-- 6. ECT -->
                 <div class="space-y-4 pt-6 border-t border-slate-100">
                     <div class="flex items-start gap-3">
                         <span class="px-2.5 py-1 bg-frost text-forest-900 text-xs font-black rounded-lg border border-peppermint">ECT</span>
                         <div>
-                            <h3 class="text-sm font-bold text-forest-900">6. Economic Performance (Disiplin Arus Kas, Margin & Daya Tahan Finansial)</h3>
+                            <h3 class="text-sm font-bold text-forest-900">6. Economic Performance (Disiplin Arus Kas, Margin & Daya Tahan)</h3>
                             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-                                <strong>Studi Kasus:</strong> Apakah uang pribadi dan uang usaha sudah dipisah dengan tegas, pencatatan kas tercatat rapi harian, dan ada cadangan dana darurat minimal untuk 3 bulan operasional?
+                                <strong>Studi Kasus:</strong> Bagaimana kerapian pencatatan keuangan, margin, dan ketahanan kas usaha?
                             </p>
                         </div>
                     </div>
-
                     <div class="grid grid-cols-5 gap-3 pt-1">
                         @php
                             $labelsECT = [
@@ -312,7 +316,6 @@
                 </div>
             </div>
 
-            <!-- Action Bar -->
             <div class="flex items-center justify-between gap-4 pt-4">
                 <a href="{{ route('dashboard') }}" class="px-6 py-4 rounded-2xl border border-peppermint bg-white text-forest-900 font-bold text-sm hover:bg-frost/30 transition">
                     Batalkan

@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Titik Kritis & Rekomendasi Aksi - TAIKO & U</title>
-    
-    <!-- Google Fonts -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind CSS CDN -->
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -54,7 +52,6 @@
 </head>
 <body class="bg-[#F8FCF9] text-forest-900 font-sans antialiased min-h-screen flex">
 
-    <!-- Sidebar Drawer -->
     <aside class="w-64 bg-forest-900 text-white flex flex-col justify-between p-6 shrink-0 min-h-screen sticky top-0 no-print">
         <div class="space-y-8">
             <div>
@@ -104,7 +101,6 @@
         </div>
     </aside>
 
-    <!-- Konten Titik Kritis & Aksi -->
     <main class="flex-1 p-8 lg:p-10 max-w-7xl mx-auto space-y-8 overflow-y-auto flex flex-col justify-between">
 
         <div class="space-y-8">
@@ -114,17 +110,17 @@
                         Strategic Action Plan & Bottleneck Mitigation
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-forest-900 tracking-tight">Titik Kritis & Rekomendasi Solutif</h1>
-                    <p class="text-sm text-slate-500 mt-1">Langkah mitigasi risiko dan intervensi operasional perbaikan unit usaha.</p>
+                    <p class="text-sm text-slate-500 mt-1">Langkah mitigasi risiko berdasarkan akumulasi jawaban responden unit usaha.</p>
                 </div>
 
                 <div class="flex items-center gap-3 no-print">
-                    @if ($surveys->count() > 0)
+                    @if ($businesses->count() > 0)
                         <div>
                             <select onchange="window.location.href = '?survey_id=' + this.value"
                                 class="px-4 py-2.5 bg-frost/30 border border-peppermint text-forest-900 font-bold text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-delltone cursor-pointer">
-                                @foreach ($surveys as $item)
+                                @foreach ($businesses as $item)
                                     <option value="{{ $item->id }}" {{ $activeSurvey && $activeSurvey->id == $item->id ? 'selected' : '' }}>
-                                        {{ $item->business_name }}
+                                        {{ $item->business_name }} ({{ $item->respondent_count }} Responden)
                                     </option>
                                 @endforeach
                             </select>
@@ -148,23 +144,22 @@
                     ];
                     asort($scores);
                     $weakestFactor = array_key_first($scores);
-                    $weakestScore = ($scores[$weakestFactor] / 5) * 100;
-                    
+                    $weakestScore = round(($scores[$weakestFactor] / 5) * 100, 1);
+
                     arsort($scores);
                     $strongestFactor = array_key_first($scores);
-                    $strongestScore = ($scores[$strongestFactor] / 5) * 100;
+                    $strongestScore = round(($scores[$strongestFactor] / 5) * 100, 1);
                 @endphp
 
-                <!-- Banner Entitas Terpilih -->
                 <div class="p-6 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <span class="text-xs font-bold uppercase text-slate-400">Entitas Bisnis Dianalisis</span>
+                        <span class="text-xs font-bold uppercase text-slate-400">Entitas Bisnis Dianalisis ({{ $activeSurvey->respondent_count }} Responden)</span>
                         <h2 class="text-2xl font-black text-forest-900">{{ $activeSurvey->business_name }}</h2>
-                        <p class="text-xs text-slate-500 mt-1">Sektor: {{ $activeSurvey->business_sector }} | Audit Terakhir: {{ $activeSurvey->created_at->format('d F Y') }}</p>
+                        <p class="text-xs text-slate-500 mt-1">Sektor: {{ $activeSurvey->business_sector }} | Update Terakhir: {{ $activeSurvey->created_at->format('d F Y') }}</p>
                     </div>
                     <div class="flex items-center gap-4">
                         <div class="text-right">
-                            <p class="text-xs text-slate-400 font-semibold">Skor Agregat</p>
+                            <p class="text-xs text-slate-400 font-semibold">Skor Akumulasi</p>
                             <p class="text-3xl font-black text-forest-900">{{ $activeSurvey->total_percentage }}%</p>
                         </div>
                         <span class="px-4 py-2 rounded-xl text-xs font-bold
@@ -174,9 +169,7 @@
                     </div>
                 </div>
 
-                <!-- Matriks 3 Kartu Diagnosa & Rencana Aksi -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Diagnosa Kondisi Riil -->
                     <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col justify-between">
                         <div>
                             <div class="w-12 h-12 rounded-2xl bg-frost flex items-center justify-center text-forest-900 font-bold mb-5 border border-peppermint">
@@ -184,15 +177,14 @@
                             </div>
                             <h3 class="text-lg font-bold text-forest-900">Diagnosa Kesehatan</h3>
                             <p class="text-sm text-slate-600 mt-3 leading-relaxed">
-                                Organisasi bisnis Anda tergolong ke dalam kategori <strong>{{ $activeSurvey->health_category }}</strong>. Kapasitas modal terkuat ada pada pilar <strong>{{ $strongestFactor }}</strong> ({{ $strongestScore }}%).
+                                Berdasarkan {{ $activeSurvey->respondent_count }} responden, organisasi tergolong <strong>{{ $activeSurvey->health_category }}</strong>. Pilar terkuat berada pada <strong>{{ $strongestFactor }}</strong> ({{ $strongestScore }}%).
                             </p>
                         </div>
                         <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-400 font-semibold">
-                            Evaluasi Komprehensif Berbasis Data
+                            Evaluasi Akumulasi Multi-Responden
                         </div>
                     </div>
 
-                    <!-- Bottleneck / Titik Kritis Utama -->
                     <div class="p-8 bg-red-50/60 rounded-3xl border border-red-200 shadow-sm flex flex-col justify-between">
                         <div>
                             <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-700 flex items-center justify-center font-bold mb-5 border border-red-200">
@@ -200,7 +192,7 @@
                             </div>
                             <h3 class="text-lg font-bold text-red-900">Area Kritis Terendah</h3>
                             <p class="text-sm text-red-800 mt-3 leading-relaxed">
-                                <strong>{{ $weakestFactor }}</strong> menempati urutan terbawah dengan efektivitas hanya <strong>{{ $weakestScore }}%</strong>. Area ini berpotensi menjadi titik kebocoran efisiensi dan rawan menimbulkan krisis operasional.
+                                <strong>{{ $weakestFactor }}</strong> menempati rata-rata terendah dengan efektivitas <strong>{{ $weakestScore }}%</strong>. Perlu ditangani agar tidak menghambat operasional.
                             </p>
                         </div>
                         <div class="mt-6 pt-4 border-t border-red-200/80 text-xs font-bold text-red-600">
@@ -208,7 +200,6 @@
                         </div>
                     </div>
 
-                    <!-- Rekomendasi Solutif 30 Hari -->
                     <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col justify-between">
                         <div>
                             <div class="w-12 h-12 rounded-2xl bg-pear/80 flex items-center justify-center text-forest-900 font-bold mb-5 border border-avocado">
@@ -225,31 +216,29 @@
                     </div>
                 </div>
 
-                <!-- Panduan Implementasi Langkah Aksi per Minggu -->
                 <div class="bg-white p-8 rounded-3xl border border-peppermint/50 shadow-sm space-y-6">
                     <h3 class="text-lg font-bold text-forest-900">Siklus Perbaikan Operasional Terstruktur</h3>
-                    
+
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
                         <div class="p-5 rounded-2xl bg-frost/30 border border-peppermint/50 space-y-2">
                             <span class="px-2.5 py-1 bg-forest-900 text-white text-[11px] font-bold rounded-lg inline-block">Minggu 1</span>
                             <h4 class="font-bold text-sm text-forest-900">Audit & Briefing Tim</h4>
-                            <p class="text-xs text-slate-600 leading-relaxed">Lakukan rapat internal khusus membedah kelemahan pilar {{ $weakestFactor }} bersama staf kunci tanpa saling menyalahkan.</p>
+                            <p class="text-xs text-slate-600 leading-relaxed">Bahas hasil akumulasi responden bersama tim inti, khususnya pada {{ $weakestFactor }}.</p>
                         </div>
 
                         <div class="p-5 rounded-2xl bg-frost/30 border border-peppermint/50 space-y-2">
                             <span class="px-2.5 py-1 bg-forest-900 text-white text-[11px] font-bold rounded-lg inline-block">Minggu 2 - 3</span>
                             <h4 class="font-bold text-sm text-forest-900">Pemberlakuan Standar Baru</h4>
-                            <p class="text-xs text-slate-600 leading-relaxed">Tulis aturan main atau SOP sederhana untuk mencegah kendala berulang, dan lengkapi sarana yang paling mendesak.</p>
+                            <p class="text-xs text-slate-600 leading-relaxed">Terapkan SOP sederhana atau perbaikan sarana prioritas agar hambatan berulang berkurang.</p>
                         </div>
 
                         <div class="p-5 rounded-2xl bg-frost/30 border border-peppermint/50 space-y-2">
                             <span class="px-2.5 py-1 bg-forest-900 text-white text-[11px] font-bold rounded-lg inline-block">Minggu 4</span>
                             <h4 class="font-bold text-sm text-forest-900">Evaluasi Ulang Berkala</h4>
-                            <p class="text-xs text-slate-600 leading-relaxed">Lakukan pengisian kuesioner asesmen ulang di sistem TAIKO & U untuk melihat grafik kenaikan skor kesehatan.</p>
+                            <p class="text-xs text-slate-600 leading-relaxed">Bagikan kembali link responden atau input asesmen lanjutan untuk memantau perubahan skor.</p>
                         </div>
                     </div>
                 </div>
-
             @else
                 <div class="bg-white p-14 rounded-3xl border border-peppermint/50 text-center shadow-sm">
                     <h3 class="text-xl font-bold text-forest-900">Belum Ada Data Usaha</h3>
@@ -259,7 +248,6 @@
             @endif
         </div>
 
-        <!-- Footer Eksekutif Modern -->
         <footer class="pt-8 pb-4 mt-8 border-t border-peppermint/40 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4 no-print">
             <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-delltone"></span>
@@ -267,7 +255,7 @@
             </div>
             <div class="flex items-center gap-6">
                 <span class="text-[11px] font-medium text-slate-500 bg-frost/50 px-2.5 py-1 rounded-lg border border-peppermint/40">Cloud Database: Supabase Active</span>
-                <span class="text-[11px] font-medium text-slate-500">v1.0.0 Enterprise</span>
+                <span class="text-[11px] font-medium text-slate-500">v1.1.0 Multi-Respondent</span>
             </div>
         </footer>
 

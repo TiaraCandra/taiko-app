@@ -14,6 +14,10 @@ Route::get('/', function () {
     return view('landing');
 })->name('landing');
 
+// Route Undangan Kuesioner Responden (Bisa diakses orang yang diundang tanpa login akun analis)
+Route::get('/invite/{token}', [SurveyController::class, 'showInvite'])->name('survey.invite');
+Route::post('/invite/{token}', [SurveyController::class, 'storeInvite'])->name('survey.invite.store');
+
 // Guest Only
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -35,32 +39,38 @@ Route::middleware('guest')->group(function () {
 
 // Authenticated Routes
 Route::middleware('auth')->group(function () {
-    // 1. Menu Ringkasan Eksekutif (Dashboard)
+    // 1. Menu Ringkasan Eksekutif (Dashboard - Akumulasi Multi-Responden per Usaha)
     Route::get('/dashboard', function (Request $request) {
-        $surveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $businesses = SurveyController::buildAggregatedBusinesses($rawSurveys);
         $selectedId = $request->query('survey_id');
-        $activeSurvey = $selectedId
-            ? $surveys->firstWhere('id', $selectedId) ?? $surveys->first()
-            : $surveys->first();
 
-        return view('dashboard', compact('surveys', 'activeSurvey'));
+        $activeSurvey = $selectedId
+            ? $businesses->firstWhere('id', (int) $selectedId) ?? $businesses->first()
+            : $businesses->first();
+
+        return view('dashboard', compact('businesses', 'activeSurvey'));
     })->name('dashboard');
 
-    // 2. Menu Titik Kritis & Rekomendasi Aksi (Memanggil file recommendation.blade.php)
+    // 2. Menu Titik Kritis & Rekomendasi Aksi
     Route::get('/recommendations', function (Request $request) {
-        $surveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $businesses = SurveyController::buildAggregatedBusinesses($rawSurveys);
         $selectedId = $request->query('survey_id');
-        $activeSurvey = $selectedId
-            ? $surveys->firstWhere('id', $selectedId) ?? $surveys->first()
-            : $surveys->first();
 
-        return view('recommendation', compact('surveys', 'activeSurvey'));
+        $activeSurvey = $selectedId
+            ? $businesses->firstWhere('id', (int) $selectedId) ?? $businesses->first()
+            : $businesses->first();
+
+        return view('recommendation', compact('businesses', 'activeSurvey'));
     })->name('recommendations');
 
     // 3. Menu Riwayat Multi-Usaha
     Route::get('/businesses', function () {
-        $surveys = Survey::where('user_id', Auth::id())->latest()->get();
-        return view('businesses', compact('surveys'));
+        $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $businesses = SurveyController::buildAggregatedBusinesses($rawSurveys);
+
+        return view('businesses', compact('businesses'));
     })->name('businesses');
 
     // Kuesioner CRUD
@@ -75,6 +85,6 @@ Route::middleware('auth')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
 });
 
-// Logout (di luar middleware auth agar tidak error 419/405 saat session habis atau diakses langsung)
+// Logout
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/logout', [AuthController::class, 'logout']);

@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portofolio Multi-Usaha - TAIKO & U</title>
-    
-    <!-- Google Fonts -->
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    
-    <!-- Tailwind CSS CDN -->
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -39,7 +37,6 @@
 </head>
 <body class="bg-[#F8FCF9] text-forest-900 font-sans antialiased min-h-screen flex">
 
-    <!-- Sidebar Drawer -->
     <aside class="w-64 bg-forest-900 text-white flex flex-col justify-between p-6 shrink-0 min-h-screen sticky top-0">
         <div class="space-y-8">
             <div>
@@ -89,11 +86,9 @@
         </div>
     </aside>
 
-    <!-- Konten Direktori Multi-Usaha -->
     <main class="flex-1 p-8 lg:p-10 max-w-7xl mx-auto space-y-8 overflow-y-auto flex flex-col justify-between">
 
         <div class="space-y-8">
-            <!-- Flash Message Notifikasi -->
             @if(session('success'))
                 <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 text-sm font-semibold flex items-center justify-between">
                     <span>{{ session('success') }}</span>
@@ -107,7 +102,7 @@
                         Portofolio & Business Directory
                     </span>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-forest-900 tracking-tight">Riwayat Seluruh Unit Usaha</h1>
-                    <p class="text-sm text-slate-500 mt-1">Kelola data, perbarui hasil evaluasi (Edit), atau hapus data duplikat.</p>
+                    <p class="text-sm text-slate-500 mt-1">Bagikan link undangan ke responden, pantau jumlah pengisi, dan kelola data usaha.</p>
                 </div>
 
                 <a href="{{ route('survey.create') }}" class="px-6 py-3.5 bg-forest-900 hover:bg-forest-800 text-white font-bold text-sm rounded-xl shadow-lg transition text-center shrink-0">
@@ -115,38 +110,44 @@
                 </a>
             </div>
 
-            <!-- Tabel Multi-Usaha dengan Opsi Edit & Delete -->
             <div class="bg-white p-8 rounded-3xl border border-peppermint/50 shadow-sm space-y-6">
                 <div class="flex items-center justify-between">
                     <div>
                         <h3 class="text-lg font-bold text-forest-900">Entitas Bisnis Terdaftar</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Pilih tindakan untuk melihat laporan, mengedit nilai, atau menghapus entitas.</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Skor dihitung dari rata-rata akumulasi seluruh responden pada usaha terkait.</p>
                     </div>
                     <span class="text-xs font-extrabold text-forest-900 bg-frost px-3 py-1.5 rounded-xl border border-peppermint">
-                        Total: {{ $surveys->count() }} Usaha
+                        Total: {{ $businesses->count() }} Usaha
                     </span>
                 </div>
 
-                @if ($surveys->count() > 0)
+                @if ($businesses->count() > 0)
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead class="bg-frost/40 text-forest-900 text-xs font-bold uppercase tracking-wider border-b border-peppermint/30">
                                 <tr>
                                     <th class="p-4 rounded-l-2xl">Nama Bisnis / Brand</th>
                                     <th class="p-4">Sektor Industri</th>
-                                    <th class="p-4">Indeks Kesehatan</th>
+                                    <th class="p-4">Responden</th>
+                                    <th class="p-4">Skor Akumulasi</th>
                                     <th class="p-4">Kategori Status</th>
-                                    <th class="p-4">Tanggal Audit</th>
                                     <th class="p-4 rounded-r-2xl text-center">Aksi / Tindakan</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                @foreach ($surveys as $item)
+                                @foreach ($businesses as $item)
+                                    @php $inviteUrl = route('survey.invite', $item->invite_token); @endphp
                                     <tr class="hover:bg-frost/20 transition">
                                         <td class="p-4 font-bold text-forest-900">
                                             {{ $item->business_name }}
+                                            <span class="block text-[11px] font-normal text-slate-400">Update: {{ $item->created_at->format('d M Y') }}</span>
                                         </td>
                                         <td class="p-4 text-slate-600">{{ $item->business_sector }}</td>
+                                        <td class="p-4">
+                                            <span class="px-2.5 py-1 rounded-lg bg-frost text-forest-900 text-xs font-extrabold">
+                                                {{ $item->respondent_count }} Orang
+                                            </span>
+                                        </td>
                                         <td class="p-4 font-black text-forest-900">{{ $item->total_percentage }}%</td>
                                         <td class="p-4">
                                             <span class="inline-block px-3 py-1 rounded-full text-xs font-bold
@@ -154,26 +155,27 @@
                                                 {{ $item->health_category }}
                                             </span>
                                         </td>
-                                        <td class="p-4 text-xs text-slate-400">{{ $item->created_at->format('d M Y') }}</td>
                                         <td class="p-4 text-center">
                                             <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                                                <!-- Buka Dashboard -->
-                                                <a href="{{ route('dashboard', ['survey_id' => $item->id]) }}" title="Lihat Radar Chart"
+                                                <button type="button" onclick="copyInviteLink('{{ $inviteUrl }}')"
+                                                    class="px-3 py-1.5 bg-pear/80 hover:bg-pear text-forest-900 rounded-lg text-xs font-bold transition">
+                                                    Link Responden
+                                                </button>
+
+                                                <a href="{{ route('dashboard', ['survey_id' => $item->id]) }}"
                                                     class="px-3 py-1.5 bg-forest-900 hover:bg-forest-800 text-white rounded-lg text-xs font-bold transition">
                                                     Dashboard
                                                 </a>
 
-                                                <!-- Edit Data -->
-                                                <a href="{{ route('survey.edit', $item->id) }}" title="Edit Data & Nilai"
+                                                <a href="{{ route('survey.edit', $item->id) }}"
                                                     class="px-3 py-1.5 bg-frost border border-peppermint hover:bg-peppermint/40 text-forest-900 rounded-lg text-xs font-bold transition">
                                                     Edit
                                                 </a>
 
-                                                <!-- Hapus Data -->
-                                                <form action="{{ route('survey.destroy', $item->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data analisis untuk {{ $item->business_name }}?');" class="inline">
+                                                <form action="{{ route('survey.destroy', $item->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus entri terakhir untuk {{ $item->business_name }}?');" class="inline">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" title="Hapus Data"
+                                                    <button type="submit"
                                                         class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-bold transition border border-red-200">
                                                         Hapus
                                                     </button>
@@ -193,19 +195,26 @@
             </div>
         </div>
 
-        <!-- Footer Eksekutif Modern -->
-        <footer class="pt-8 pb-4 mt-8 border-t border-peppermint/40 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4 no-print">
+        <footer class="pt-8 pb-4 mt-8 border-t border-peppermint/40 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
             <div class="flex items-center gap-2">
                 <span class="w-2 h-2 rounded-full bg-delltone"></span>
                 <span>&copy; 2026 <strong>TAIKO & U</strong>. Platform Analisis Kesehatan Organisasi UMKM.</span>
             </div>
             <div class="flex items-center gap-6">
                 <span class="text-[11px] font-medium text-slate-500 bg-frost/50 px-2.5 py-1 rounded-lg border border-peppermint/40">Cloud Database: Supabase Active</span>
-                <span class="text-[11px] font-medium text-slate-500">v1.0.0 Enterprise</span>
+                <span class="text-[11px] font-medium text-slate-500">v1.1.0 Multi-Respondent</span>
             </div>
         </footer>
 
     </main>
+
+    <script>
+        function copyInviteLink(url) {
+            navigator.clipboard.writeText(url).then(() => {
+                alert('Link undangan responden berhasil disalin:\n' + url);
+            });
+        }
+    </script>
 
 </body>
 </html>
