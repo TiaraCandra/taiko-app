@@ -7,19 +7,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SurveyController extends Controller
 {
-    private const WEBHOOK_URL = 'https://webhook.site/8171ba65-3c39-4da5-9b29-b07bf9dc77c0';
+    private const FALLBACK_WEBHOOK_URL = 'https://webhook.site/8171ba65-3c39-4da5-9b29-b07bf9dc77c0';
 
-    // Menampilkan Halaman Form Kuesioner Baru
     public function create()
     {
         return view('survey.create');
     }
 
-    // Memproses Input Kuesioner, Simpan ke Database & Kirim ke Webhook
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -37,6 +36,7 @@ class SurveyController extends Controller
 
         $calculated = $this->calculateHealth($validated);
         $inviteToken = $this->resolveInviteToken(Auth::id(), $validated['business_name']);
+        $recipientEmail = Auth::user()->email ?? null;
 
         $survey = Survey::create(array_merge($validated, [
             'user_id'          => Auth::id(),
@@ -48,38 +48,60 @@ class SurveyController extends Controller
             'recommendation'   => $calculated['recommendation'],
         ]));
 
-        $this->sendWebhook('SURVEY_CREATED', $survey, Auth::user() ? Auth::user()->name : 'Guest');
+        $this->sendWebhook(
+            'SURVEY_CREATED',
+            $survey,
+            Auth::user() ? Auth::user()->name : 'Guest',
+            $recipientEmail
+        );
 
         return redirect()->route('businesses')->with('success', 'Unit usaha baru berhasil disimpan dan link undangan responden sudah siap dibagikan!');
     }
 
-    // Halaman Kuesioner Publik untuk Responden yang Diundang
-    public function showInvite($token)
+    public function showInvite(Request $request, $token)
     {
         $anchorSurvey = Survey::where('invite_token', $token)->latest()->firstOrFail();
+        $alreadySubmittedCookie = $request->cookie('taiko_invited_' . $token) === '1';
 
         return view('survey.invite', [
-            'token'          => $token,
-            'businessName'   => $anchorSurvey->business_name,
-            'businessSector' => $anchorSurvey->business_sector,
+            'token'                  => $token,
+            'businessName'           => $anchorSurvey->business_name,
+            'businessSector'         => $anchorSurvey->business_sector,
+            'alreadySubmittedCookie' => $alreadySubmittedCookie,
         ]);
     }
 
-    // Menyimpan Jawaban Responden Undangan & Mengirim Webhook
     public function storeInvite(Request $request, $token)
     {
         $anchorSurvey = Survey::where('invite_token', $token)->latest()->firstOrFail();
 
+        if ($request->cookie('taiko_invited_' . $token) === '1') {
+            return redirect()
+                ->route('survey.invite', $token)
+                ->with('already_submitted', 'Link undangan ini sudah pernah Anda isi pada perangkat ini (1x pengisian per responden).');
+        }
+
         $validated = $request->validate([
-            'respondent_name' => 'required|string|max:255',
-            'respondent_role' => 'nullable|string|max:255',
-            'score_ov'        => 'required|integer|between:1,5',
-            'score_ldi'       => 'required|integer|between:1,5',
-            'score_ins'       => 'required|integer|between:1,5',
-            'score_ops'       => 'required|integer|between:1,5',
-            'score_weq'       => 'required|integer|between:1,5',
-            'score_ect'       => 'required|integer|between:1,5',
+            'respondent_name'  => 'required|string|max:255',
+            'respondent_email' => 'nullable|email|max:255',
+            'respondent_role'  => 'nullable|string|max:255',
+            'score_ov'         => 'required|integer|between:1,5',
+            'score_ldi'        => 'required|integer|between:1,5',
+            'score_ins'        => 'required|integer|between:1,5',
+            'score_ops'        => 'required|integer|between:1,5',
+            'score_weq'        => 'required|integer|between:1,5',
+            'score_ect'        => 'required|integer|between:1,5',
         ]);
+
+        $duplicate = Survey::where('invite_token', $token)
+            ->whereRaw('LOWER(TRIM(respondent_name)) = ?', [mb_strtolower(trim($validated['respondent_name']))])
+            ->exists();
+
+        if ($duplicate) {
+            return redirect()
+                ->route('survey.invite', $token)
+                ->with('already_submitted', 'Nama responden "' . $validated['respondent_name'] . '" sudah tercatat mengisi kuesioner untuk undangan ini.');
+        }
 
         $calculated = $this->calculateHealth($validated);
 
@@ -94,22 +116,31 @@ class SurveyController extends Controller
             'recommendation'   => $calculated['recommendation'],
         ]));
 
-        $this->sendWebhook('SURVEY_RESPONDENT_SUBMITTED', $survey, $validated['respondent_name']);
+        $ownerEmail = optional($anchorSurvey->user)->email;
+        $targetEmail = $validated['respondent_email'] ?: $ownerEmail;
 
-        return redirect()->route('survey.invite', $token)->with(
-            'success',
-            'Terima kasih, ' . $validated['respondent_name'] . '! Jawaban Anda untuk ' . $anchorSurvey->business_name . ' telah tercatat.'
+        $this->sendWebhook(
+            'SURVEY_COMPLETED',
+            $survey,
+            $validated['respondent_name'],
+            $targetEmail,
+            $ownerEmail
         );
+
+        $cookie = cookie('taiko_invited_' . $token, '1', 60 * 24 * 365);
+
+        return redirect()
+            ->route('survey.invite', $token)
+            ->withCookie($cookie)
+            ->with('thank_you_modal', 'Terima kasih banyak, ' . $validated['respondent_name'] . '! Penilaian Anda untuk ' . $anchorSurvey->business_name . ' telah tercatat secara valid (1x pengisian).');
     }
 
-    // Menampilkan Halaman Edit Kuesioner
     public function edit($id)
     {
         $survey = Survey::where('user_id', Auth::id())->findOrFail($id);
         return view('survey.edit', compact('survey'));
     }
 
-    // Memproses Perubahan Data Kuesioner & Kirim Update ke Webhook
     public function update(Request $request, $id)
     {
         $survey = Survey::where('user_id', Auth::id())->findOrFail($id);
@@ -137,12 +168,16 @@ class SurveyController extends Controller
             'recommendation'   => $calculated['recommendation'],
         ]));
 
-        $this->sendWebhook('SURVEY_UPDATED', $survey, Auth::user() ? Auth::user()->name : 'Guest');
+        $this->sendWebhook(
+            'SURVEY_UPDATED',
+            $survey,
+            Auth::user() ? Auth::user()->name : 'Guest',
+            Auth::user()->email ?? null
+        );
 
         return redirect()->route('businesses')->with('success', 'Data audit ' . $survey->business_name . ' berhasil diperbarui dan disinkronkan ke webhook!');
     }
 
-    // Menghapus Data Asesmen
     public function destroy($id)
     {
         $survey = Survey::where('user_id', Auth::id())->findOrFail($id);
@@ -152,7 +187,6 @@ class SurveyController extends Controller
         return redirect()->route('businesses')->with('success', 'Data usaha ' . $name . ' berhasil dihapus!');
     }
 
-    // Menggabungkan Seluruh Responden per Usaha untuk Akumulasi Eksekutif
     public static function buildAggregatedBusinesses(Collection $surveys): Collection
     {
         if ($surveys->isEmpty()) {
@@ -221,19 +255,47 @@ class SurveyController extends Controller
         return $existing ?: Str::random(24);
     }
 
-    private function sendWebhook(string $event, Survey $survey, string $actorName): void
+    private function resolveWebhookUrl(): string
     {
+        $surveyUrl = trim((string) env('WEBHOOK_SURVEY_URL', ''));
+        if ($surveyUrl !== '') {
+            return $surveyUrl;
+        }
+
+        $resetUrl = trim((string) env('WEBHOOK_RESET_PASSWORD_URL', ''));
+        if ($resetUrl !== '') {
+            return $resetUrl;
+        }
+
+        return self::FALLBACK_WEBHOOK_URL;
+    }
+
+    private function sendWebhook(
+        string $event,
+        Survey $survey,
+        string $actorName,
+        ?string $email,
+        ?string $ownerEmail = null
+    ): void {
+        $url = $this->resolveWebhookUrl();
+        if ($url === '') {
+            return;
+        }
+
         try {
-            Http::timeout(5)->post(self::WEBHOOK_URL, [
+            Http::timeout(8)->withoutVerifying()->post($url, [
                 'event'            => $event,
                 'actor'            => $actorName,
                 'respondent_name'  => $survey->respondent_name,
                 'respondent_role'  => $survey->respondent_role,
+                'email'            => $email,
+                'owner_email'      => $ownerEmail ?? $email,
                 'invite_token'     => $survey->invite_token,
                 'business_name'    => $survey->business_name,
                 'business_sector'  => $survey->business_sector,
                 'health_category'  => $survey->health_category,
                 'total_percentage' => $survey->total_percentage,
+                'recommendation'   => $survey->recommendation,
                 'scores' => [
                     'OV'  => $survey->score_ov,
                     'LDI' => $survey->score_ldi,
@@ -242,10 +304,10 @@ class SurveyController extends Controller
                     'WEQ' => $survey->score_weq,
                     'ECT' => $survey->score_ect,
                 ],
-                'timestamp'        => now()->toIso8601String(),
+                'submitted_at'     => now()->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB',
             ]);
-        } catch (\Exception $e) {
-            // Fail-safe
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim webhook survei: ' . $e->getMessage());
         }
     }
 

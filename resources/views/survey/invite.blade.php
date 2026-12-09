@@ -37,7 +37,7 @@
 </head>
 <body class="bg-[#F8FCF9] text-forest-900 font-sans antialiased min-h-screen">
 
-    <header class="bg-white/95 backdrop-blur-md border-b border-peppermint/40 sticky top-0 z-50">
+    <header class="bg-white/95 backdrop-blur-md border-b border-peppermint/40 sticky top-0 z-40">
         <div class="max-w-4xl mx-auto px-6 h-20 flex items-center justify-between">
             <a href="{{ route('landing') }}" class="flex items-center space-x-3">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-delltone to-jujube flex items-center justify-center shadow-sm">
@@ -54,30 +54,58 @@
         </div>
     </header>
 
+    <!-- Pop-Up Modal Ucapan Terima Kasih -->
+    <div id="thankYouModal" class="{{ session('thank_you_modal') ? 'flex' : 'hidden' }} fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <div class="bg-white max-w-md w-full rounded-3xl border border-peppermint p-8 shadow-2xl text-center space-y-5">
+            <div class="w-16 h-16 rounded-2xl bg-peppermint/50 text-forest-900 text-3xl flex items-center justify-center mx-auto font-black">
+                ✓
+            </div>
+            <div class="space-y-2">
+                <h2 class="text-2xl font-extrabold text-forest-900">Terima Kasih Banyak!</h2>
+                <p id="thankYouText" class="text-sm text-slate-600 leading-relaxed">
+                    {{ session('thank_you_modal') ?: 'Jawaban Anda sudah tercatat secara valid dan tidak dapat diisi ulang pada tautan ini.' }}
+                </p>
+            </div>
+            <button type="button" onclick="closeThankYouModal()" class="w-full py-3.5 px-6 bg-forest-900 hover:bg-forest-800 text-white font-bold text-sm rounded-2xl transition">
+                Tutup Pop-Up
+            </button>
+        </div>
+    </div>
+
     <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
-        @if(session('success'))
-            <div class="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 text-sm font-semibold flex items-center justify-between">
-                <span>{{ session('success') }}</span>
-                <span class="text-teal-600 font-bold">✓</span>
+        @if(session('already_submitted'))
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold">
+                {{ session('already_submitted') }}
             </div>
         @endif
 
         <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm space-y-2">
             <span class="inline-block px-3.5 py-1 rounded-full bg-frost border border-peppermint/60 text-forest-800 text-xs font-bold">
-                Undangan Pengisian Kuesioner Responden
+                Undangan Pengisian Kuesioner Responden (Batas 1x Pengisian)
             </span>
             <h1 class="text-3xl font-extrabold text-forest-900 tracking-tight">{{ $businessName }}</h1>
             <p class="text-slate-600 text-sm leading-relaxed">
-                Sektor: <strong>{{ $businessSector }}</strong>. Jawaban Anda akan diakumulasikan bersama responden lainnya untuk menghitung profil kesehatan organisasi secara menyeluruh.
+                Sektor: <strong>{{ $businessSector }}</strong>. Setiap responden hanya dapat mengisi 1 kali agar hasil akumulasi tetap valid.
             </p>
         </div>
 
-        <form action="{{ route('survey.invite.store', $token) }}" method="POST" class="space-y-8">
+        <!-- Card Status Jika Sudah Pernah Mengisi -->
+        <div id="lockedNotice" class="{{ $alreadySubmittedCookie ? 'block' : 'hidden' }} p-8 bg-white rounded-3xl border border-peppermint shadow-sm text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-frost text-forest-900 font-black text-xl flex items-center justify-center mx-auto">
+                ✓
+            </div>
+            <h2 class="text-xl font-extrabold text-forest-900">Kuesioner Sudah Diisi</h2>
+            <p class="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                Terima kasih banyak! Respons Anda untuk <strong>{{ $businessName }}</strong> sudah tercatat. Untuk menjaga validitas data, tautan ini hanya menerima 1 kali pengisian per responden.
+            </p>
+        </div>
+
+        <form id="inviteSurveyForm" action="{{ route('survey.invite.store', $token) }}" method="POST" class="{{ $alreadySubmittedCookie ? 'hidden' : 'block' }} space-y-8">
             @csrf
 
             <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm space-y-6">
                 <h2 class="text-lg font-bold text-forest-900 border-b border-slate-100 pb-4">Identitas Responden</h2>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">
                             Nama Responden <span class="text-red-500">*</span>
@@ -89,11 +117,20 @@
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">
+                            Email (Opsional)
+                        </label>
+                        <input type="email" name="respondent_email" value="{{ old('respondent_email') }}"
+                            class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-forest-900 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition"
+                            placeholder="nama@email.com">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-2">
                             Peran / Divisi (Opsional)
                         </label>
                         <input type="text" name="respondent_role" value="{{ old('respondent_role') }}"
                             class="w-full px-4 py-3 rounded-xl border border-peppermint/80 bg-frost/20 text-forest-900 text-sm focus:outline-none focus:ring-2 focus:ring-delltone focus:bg-white transition"
-                            placeholder="Contoh: Operasional / Kasir / Tim Kreatif">
+                            placeholder="Contoh: Operasional / Kasir">
                     </div>
                 </div>
             </div>
@@ -144,5 +181,42 @@
             </button>
         </form>
     </main>
+
+    <script>
+        const inviteKey = 'taiko_invited_{{ $token }}';
+        const formEl = document.getElementById('inviteSurveyForm');
+        const noticeEl = document.getElementById('lockedNotice');
+        const modalEl = document.getElementById('thankYouModal');
+
+        function lockInviteForm() {
+            if (formEl) formEl.classList.add('hidden');
+            if (noticeEl) noticeEl.classList.remove('hidden');
+        }
+
+        function closeThankYouModal() {
+            if (modalEl) {
+                modalEl.classList.add('hidden');
+                modalEl.classList.remove('flex');
+            }
+        }
+
+        @if(session('thank_you_modal'))
+            localStorage.setItem(inviteKey, '1');
+            lockInviteForm();
+        @elseif($alreadySubmittedCookie)
+            localStorage.setItem(inviteKey, '1');
+            lockInviteForm();
+        @else
+            if (localStorage.getItem(inviteKey) === '1') {
+                lockInviteForm();
+            }
+        @endif
+
+        if (formEl) {
+            formEl.addEventListener('submit', function () {
+                localStorage.setItem(inviteKey, '1');
+            });
+        }
+    </script>
 </body>
 </html>
