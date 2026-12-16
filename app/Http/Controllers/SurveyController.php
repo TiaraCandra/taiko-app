@@ -107,7 +107,7 @@ Susun jawabanmu dengan format rapi seperti berikut (jangan gunakan simbol markdo
 3. RISIKO JIKA DIABAIKAN: (1-2 kalimat singkat mengenai dampak jangka pendek jika titik kritis tersebut tidak segera ditangani).
 PROMPT;
 
-        $models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        $models = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'];
         $aiText = null;
         $lastError = 'Tidak ada respons dari server Gemini.';
 
@@ -153,7 +153,7 @@ PROMPT;
         if (!$aiText) {
             return redirect()
                 ->route('recommendations', ['survey_id' => $activeBusiness->id])
-                ->with('ai_error', 'Gagal mendapatkan saran AI Gemini (' . $lastError . '). Pastikan GEMINI_API_KEY diawali AIzaSy... dari Google AI Studio.');
+                ->with('ai_error', 'Gagal mendapatkan saran AI Gemini (' . $lastError . ').');
         }
 
         return redirect()
