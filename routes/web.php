@@ -69,6 +69,10 @@ Route::middleware('auth')->group(function () {
         return view('recommendation', compact('businesses', 'activeSurvey'));
     })->name('recommendations');
 
+    // Generate Saran AI Gemini untuk Owner dari Hasil Kuesioner
+    Route::post('/recommendations/ai-advice', [SurveyController::class, 'generateAiAdvice'])
+        ->name('recommendations.aiAdvice');
+
     // 3. Menu Riwayat Multi-Usaha
     Route::get('/businesses', function () {
         $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();

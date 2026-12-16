@@ -36,7 +36,7 @@
     </script>
     <style>
         @media print {
-            aside, select, button, .no-print {
+            aside, select, button, form.no-print, .no-print {
                 display: none !important;
             }
             main {
@@ -169,6 +169,59 @@
                     </div>
                 </div>
 
+                <!-- PANEL AI BUSINESS ADVISOR (GOOGLE GEMINI) -->
+                <div class="bg-gradient-to-br from-forest-900 via-forest-800 to-forest-900 text-white p-6 sm:p-8 rounded-3xl border border-peppermint/30 shadow-lg space-y-6">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-peppermint/30 text-pear text-xs font-bold">
+                                <span>✨</span> AI Business Advisor &bull; Powered by Google Gemini
+                            </div>
+                            <h3 class="text-xl sm:text-2xl font-extrabold tracking-tight pt-1">
+                                Konsultan Strategis AI untuk Owner {{ $activeSurvey->business_name }}
+                            </h3>
+                            <p class="text-xs sm:text-sm text-frost/80 max-w-2xl">
+                                Analisis otomatis berbasis Generative AI yang membaca 6 skor kuesioner dan sektor <strong>{{ $activeSurvey->business_sector }}</strong> untuk memberikan saran konkret bagi pemilik usaha.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Form Input Tanya AI & Tombol Generate -->
+                    <form action="{{ route('recommendations.aiAdvice') }}" method="POST" id="ai-advisor-form" class="flex flex-col sm:flex-row gap-3 no-print">
+                        @csrf
+                        <input type="hidden" name="survey_id" value="{{ $activeSurvey->id }}">
+                        <input type="text" name="owner_question"
+                            value="{{ session('ai_question') }}"
+                            placeholder="Opsional: Tulis kendala spesifik owner (misal: cara bagi tugas ke karyawan baru)..."
+                            class="flex-1 px-4 py-3 rounded-xl bg-white/10 border border-peppermint/30 text-white placeholder-frost/50 text-sm focus:outline-none focus:ring-2 focus:ring-pear">
+                        <button type="submit" id="ai-submit-btn"
+                            class="px-6 py-3 rounded-xl bg-pear hover:bg-avocado text-forest-900 font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+                            <span>✨</span>
+                            <span id="ai-btn-text">{{ session('ai_advice') && session('ai_business_id') == $activeSurvey->id ? 'Buat Ulang Saran AI' : 'Minta Saran AI untuk Owner' }}</span>
+                        </button>
+                    </form>
+
+                    @if (session('ai_error'))
+                        <div class="p-4 rounded-2xl bg-red-500/20 border border-red-300/40 text-red-100 text-xs sm:text-sm">
+                            <strong>Catatan AI:</strong> {{ session('ai_error') }}
+                        </div>
+                    @endif
+
+                    @if (session('ai_advice') && session('ai_business_id') == $activeSurvey->id)
+                        <div class="p-6 rounded-2xl bg-white text-forest-900 border border-peppermint shadow-inner space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-forest-700 flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-jujube"></span>
+                                    Rekomendasi Personal AI untuk Owner
+                                </span>
+                                <span class="text-[11px] text-slate-400 font-semibold">Model: Gemini Flash</span>
+                            </div>
+                            <div class="text-sm text-slate-700 leading-relaxed whitespace-pre-line font-medium">
+                                {{ session('ai_advice') }}
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="p-8 bg-white rounded-3xl border border-peppermint/50 shadow-sm flex flex-col justify-between">
                         <div>
@@ -255,11 +308,27 @@
             </div>
             <div class="flex items-center gap-6">
                 <span class="text-[11px] font-medium text-slate-500 bg-frost/50 px-2.5 py-1 rounded-lg border border-peppermint/40">Cloud Database: Supabase Active</span>
-                <span class="text-[11px] font-medium text-slate-500">v1.1.0 Multi-Respondent</span>
+                <span class="text-[11px] font-medium text-slate-500">v1.2.0 AI Advisor</span>
             </div>
         </footer>
 
     </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('ai-advisor-form');
+            const btn = document.getElementById('ai-submit-btn');
+            const btnText = document.getElementById('ai-btn-text');
+
+            if (form && btn && btnText) {
+                form.addEventListener('submit', () => {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-75', 'cursor-wait');
+                    btnText.textContent = 'AI sedang menganalisis skor...';
+                });
+            }
+        });
+    </script>
 
 </body>
 </html>

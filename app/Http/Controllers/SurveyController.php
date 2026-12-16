@@ -58,6 +58,111 @@ class SurveyController extends Controller
         return redirect()->route('businesses')->with('success', 'Unit usaha baru berhasil disimpan dan link undangan responden sudah siap dibagikan!');
     }
 
+    public function generateAiAdvice(Request $request)
+    {
+        $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
+        $businesses = self::buildAggregatedBusinesses($rawSurveys);
+
+        $selectedId = $request->input('survey_id');
+        $activeBusiness = $selectedId
+            ? $businesses->firstWhere('id', (int) $selectedId) ?? $businesses->first()
+            : $businesses->first();
+
+        if (!$activeBusiness) {
+            return redirect()->back()->with('ai_error', 'Belum ada data usaha untuk dianalisis oleh AI.');
+        }
+
+        $apiKey = trim((string) env('GEMINI_API_KEY', ''));
+        if ($apiKey === '') {
+            return redirect()
+                ->route('recommendations', ['survey_id' => $activeBusiness->id])
+                ->with('ai_error', 'GEMINI_API_KEY belum dipasang di .env / Railway Variables.');
+        }
+
+        $ownerQuestion = trim((string) $request->input('owner_question', ''));
+        $questionPart = $ownerQuestion !== ''
+            ? "\nPertanyaan tambahan dari Owner: \"{$ownerQuestion}\"\nJawab juga pertanyaan owner tersebut secara spesifik di bagian akhir."
+            : '';
+
+        $prompt = <<<PROMPT
+Kamu adalah konsultan bisnis UMKM profesional untuk platform TAIKO & U.
+Berikan analisis dan saran praktis langsung kepada pemilik usaha (Owner) dalam Bahasa Indonesia yang jelas, empatik, dan mudah dipraktikkan berdasarkan hasil kuesioner kesehatan organisasi berikut:
+
+- Nama Usaha: {$activeBusiness->business_name}
+- Sektor Bisnis: {$activeBusiness->business_sector}
+- Jumlah Responden Penilai: {$activeBusiness->respondent_count} orang
+- Skor Akumulasi Total: {$activeBusiness->total_percentage}% ({$activeBusiness->health_category})
+- Rincian Rata-Rata 6 Pilar (skala 1 sampai 5):
+  1. Organizational Values (Budaya Kerja): {$activeBusiness->score_ov}/5
+  2. Leadership (Kepemimpinan & Keputusan): {$activeBusiness->score_ldi}/5
+  3. Infrastructure (Kesiapan Alat & Fasilitas): {$activeBusiness->score_ins}/5
+  4. Operational Stability (SOP & Kerapian Alur): {$activeBusiness->score_ops}/5
+  5. Work Environment (Iklim Kerja & Retensi): {$activeBusiness->score_weq}/5
+  6. Economic Performance (Arus Kas & Margin): {$activeBusiness->score_ect}/5
+{$questionPart}
+
+Susun jawabanmu dengan format rapi seperti berikut (jangan gunakan simbol markdown berlebihan seperti ### atau ** terlalu ramai, gunakan poin bernomor yang bersih):
+1. RINGKASAN KONDISI USAHA: (2-3 kalimat padat mengenai kekuatan utama dan titik kritis dari skor di atas sesuai sektor {$activeBusiness->business_sector}).
+2. 3 SARAN AKSI PRIORITAS UNTUK OWNER MINGGU INI: (Sebutkan 3 langkah konkret dan spesifik untuk bisnis {$activeBusiness->business_sector} guna mendongkrak pilar yang skornya paling rendah).
+3. RISIKO JIKA DIABAIKAN: (1-2 kalimat singkat mengenai dampak jangka pendek jika titik kritis tersebut tidak segera ditangani).
+PROMPT;
+
+        $models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+        $aiText = null;
+        $lastError = 'Tidak ada respons dari server Gemini.';
+
+        foreach ($models as $model) {
+            try {
+                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+
+                $response = Http::timeout(25)
+                    ->withoutVerifying()
+                    ->withHeaders(['Content-Type' => 'application/json'])
+                    ->post($endpoint, [
+                        'contents' => [
+                            [
+                                'parts' => [
+                                    ['text' => $prompt],
+                                ],
+                            ],
+                        ],
+                        'generationConfig' => [
+                            'temperature' => 0.7,
+                            'maxOutputTokens' => 900,
+                        ],
+                    ]);
+
+                if ($response->successful()) {
+                    $candidateText = data_get($response->json(), 'candidates.0.content.parts.0.text');
+                    if (is_string($candidateText) && trim($candidateText) !== '') {
+                        $aiText = trim($candidateText);
+                        break;
+                    }
+                } else {
+                    $apiMsg = data_get($response->json(), 'error.message');
+                    $lastError = $apiMsg
+                        ? "Status {$response->status()}: {$apiMsg}"
+                        : "HTTP Status {$response->status()}";
+                }
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage();
+                Log::warning("Gagal memanggil Gemini ({$model}): " . $lastError);
+            }
+        }
+
+        if (!$aiText) {
+            return redirect()
+                ->route('recommendations', ['survey_id' => $activeBusiness->id])
+                ->with('ai_error', 'Gagal mendapatkan saran AI Gemini (' . $lastError . '). Pastikan GEMINI_API_KEY diawali AIzaSy... dari Google AI Studio.');
+        }
+
+        return redirect()
+            ->route('recommendations', ['survey_id' => $activeBusiness->id])
+            ->with('ai_advice', $aiText)
+            ->with('ai_business_id', $activeBusiness->id)
+            ->with('ai_question', $ownerQuestion);
+    }
+
     public function sendReportToOwnerEmail(Request $request)
     {
         $owner = Auth::user();
