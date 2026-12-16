@@ -107,46 +107,84 @@ Susun jawabanmu dengan format rapi seperti berikut (jangan gunakan simbol markdo
 3. RISIKO JIKA DIABAIKAN: (1-2 kalimat singkat mengenai dampak jangka pendek jika titik kritis tersebut tidak segera ditangani).
 PROMPT;
 
-        $models = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'];
         $aiText = null;
         $lastError = 'Tidak ada respons dari server Gemini.';
 
-        foreach ($models as $model) {
-            try {
-                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+        // 1. Coba Google Gemini Interactions API (untuk key AQ.Ab8... / model gemini-3.8-flash)
+        try {
+            $interactionRes = Http::timeout(25)
+                ->withoutVerifying()
+                ->withHeaders([
+                    'Content-Type'   => 'application/json',
+                    'x-goog-api-key' => $apiKey,
+                ])
+                ->post('https://generativelanguage.googleapis.com/v1beta/interactions', [
+                    'model' => 'gemini-3.8-flash',
+                    'input' => $prompt,
+                ]);
 
-                $response = Http::timeout(25)
-                    ->withoutVerifying()
-                    ->withHeaders(['Content-Type' => 'application/json'])
-                    ->post($endpoint, [
-                        'contents' => [
-                            [
-                                'parts' => [
-                                    ['text' => $prompt],
+            if ($interactionRes->successful()) {
+                $json = $interactionRes->json();
+                $outputs = data_get($json, 'outputs', []);
+                if (is_array($outputs)) {
+                    foreach ($outputs as $out) {
+                        if (!empty($out['text']) && is_string($out['text'])) {
+                            $aiText = trim($out['text']);
+                            break;
+                        }
+                    }
+                }
+                if (!$aiText) {
+                    $fallbackText = data_get($json, 'candidates.0.content.parts.0.text');
+                    if (is_string($fallbackText) && trim($fallbackText) !== '') {
+                        $aiText = trim($fallbackText);
+                    }
+                }
+            } else {
+                $apiMsg = data_get($interactionRes->json(), 'error.message');
+                $lastError = $apiMsg
+                    ? "Interactions Status {$interactionRes->status()}: {$apiMsg}"
+                    : "Interactions HTTP {$interactionRes->status()}";
+            }
+        } catch (\Throwable $e) {
+            $lastError = $e->getMessage();
+            Log::warning('Gagal memanggil Gemini Interactions API: ' . $lastError);
+        }
+
+        // 2. Fallback ke generateContent jika dibutuhkan
+        if (!$aiText) {
+            foreach (['gemini-3.8-flash', 'gemini-2.5-flash'] as $model) {
+                try {
+                    $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+
+                    $response = Http::timeout(25)
+                        ->withoutVerifying()
+                        ->withHeaders(['Content-Type' => 'application/json'])
+                        ->post($endpoint, [
+                            'contents' => [
+                                [
+                                    'parts' => [
+                                        ['text' => $prompt],
+                                    ],
                                 ],
                             ],
-                        ],
-                        'generationConfig' => [
-                            'temperature' => 0.7,
-                            'maxOutputTokens' => 900,
-                        ],
-                    ]);
+                        ]);
 
-                if ($response->successful()) {
-                    $candidateText = data_get($response->json(), 'candidates.0.content.parts.0.text');
-                    if (is_string($candidateText) && trim($candidateText) !== '') {
-                        $aiText = trim($candidateText);
-                        break;
+                    if ($response->successful()) {
+                        $candidateText = data_get($response->json(), 'candidates.0.content.parts.0.text');
+                        if (is_string($candidateText) && trim($candidateText) !== '') {
+                            $aiText = trim($candidateText);
+                            break;
+                        }
+                    } else {
+                        $apiMsg = data_get($response->json(), 'error.message');
+                        $lastError = $apiMsg
+                            ? "Status {$response->status()}: {$apiMsg}"
+                            : "HTTP Status {$response->status()}";
                     }
-                } else {
-                    $apiMsg = data_get($response->json(), 'error.message');
-                    $lastError = $apiMsg
-                        ? "Status {$response->status()}: {$apiMsg}"
-                        : "HTTP Status {$response->status()}";
+                } catch (\Throwable $e) {
+                    $lastError = $e->getMessage();
                 }
-            } catch (\Throwable $e) {
-                $lastError = $e->getMessage();
-                Log::warning("Gagal memanggil Gemini ({$model}): " . $lastError);
             }
         }
 
