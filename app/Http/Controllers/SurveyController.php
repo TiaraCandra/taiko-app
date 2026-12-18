@@ -60,6 +60,9 @@ class SurveyController extends Controller
 
     public function generateAiAdvice(Request $request)
     {
+        // Perpanjang batas waktu eksekusi PHP agar tidak mudah terpotong saat demo
+        @set_time_limit(120);
+
         $rawSurveys = Survey::where('user_id', Auth::id())->latest()->get();
         $businesses = self::buildAggregatedBusinesses($rawSurveys);
 
@@ -112,7 +115,8 @@ PROMPT;
 
         // 1. Coba Google Gemini Interactions API (untuk key AQ.Ab8... / model gemini-3.8-flash)
         try {
-            $interactionRes = Http::timeout(25)
+            $interactionRes = Http::connectTimeout(15)
+                ->timeout(60)
                 ->withoutVerifying()
                 ->withHeaders([
                     'Content-Type'   => 'application/json',
@@ -153,11 +157,12 @@ PROMPT;
 
         // 2. Fallback ke generateContent jika dibutuhkan
         if (!$aiText) {
-            foreach (['gemini-3.8-flash', 'gemini-2.5-flash'] as $model) {
+            foreach (['gemini-2.5-flash', 'gemini-3.8-flash'] as $model) {
                 try {
                     $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
-                    $response = Http::timeout(25)
+                    $response = Http::connectTimeout(15)
+                        ->timeout(45)
                         ->withoutVerifying()
                         ->withHeaders(['Content-Type' => 'application/json'])
                         ->post($endpoint, [
@@ -184,6 +189,7 @@ PROMPT;
                     }
                 } catch (\Throwable $e) {
                     $lastError = $e->getMessage();
+                    Log::warning("Gagal memanggil Gemini generateContent ({$model}): " . $lastError);
                 }
             }
         }
